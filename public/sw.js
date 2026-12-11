@@ -1,4 +1,4 @@
-const CACHE_NAME = "bomberos-toolkit-v2";
+const CACHE_NAME = "bomberos-toolkit-v3";
 
 const APP_SHELL = [
   "/",
