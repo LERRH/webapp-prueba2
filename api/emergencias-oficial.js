@@ -1,8 +1,19 @@
 import axios from "axios";
+import https from "node:https";
 
 const API_URL = "https://api.bomberosperu.gob.pe:9443/wsEmergencias/api/v1/GetEmergencies";
 const RECAPTCHA_VERIFY_URL = "https://www.google.com/recaptcha/api/siteverify";
 const RECAPTCHA_MIN_SCORE = 0.5;
+
+// Conexión reutilizable con la API oficial: evita repetir el saludo TLS
+// en cada consulta mientras la función siga "caliente".
+const httpsAgent = new https.Agent({ keepAlive: true });
+
+// Caché en memoria: si varios usuarios consultan dentro de la misma ventana,
+// solo el primero espera a la API oficial. Vive mientras la instancia de
+// Vercel siga activa; no se comparte entre instancias.
+const CACHE_MS = 15000;
+let cache = { at: 0, data: null, pending: null };
 
 // Verifica el token de reCAPTCHA v3 contra Google antes de atender la
 // petición. Esto es lo que realmente frena un script que golpee este
@@ -69,6 +80,56 @@ function formatDireccion(item) {
   return partes.join(" - ");
 }
 
+async function consultarApiOficial(apiKey) {
+  const { data } = await axios.get(API_URL, {
+    params: { apikey: apiKey },
+    headers: { Accept: "application/json" },
+    timeout: 15000,
+    httpsAgent,
+  });
+
+  const items = data.data || [];
+
+  const emergencias = items.map((item, i) => {
+    // La API trae "latitude"/"longitude" invertidos (latitude trae el valor
+    // de longitud y viceversa) - se corrige aquí antes de exponerlo.
+    const latReal = item.longitude || null;
+    const lonReal = item.latitude || null;
+    const hasCoords = !!(latReal && lonReal);
+
+    return {
+      numero: i + 1,
+      parte: item.part_number || "",
+      fechaHora: formatFecha(item.part_date),
+      tipo: item.type_emergency_full || item.type_emergency || "",
+      direccion: formatDireccion(item),
+      estado: item.status_registry === "C" ? "CERRADO" : "ATENDIENDO",
+      maquinas: (item.vehicles || []).map((v) => v.nickname).filter(Boolean).join(", "),
+      lat: hasCoords ? latReal : null,
+      lon: hasCoords ? lonReal : null,
+    };
+  });
+
+  return emergencias;
+}
+
+// Devuelve la lista desde la caché si es reciente; si ya hay una consulta
+// en curso, se reutiliza en vez de lanzar otra.
+function obtenerEmergencias(apiKey) {
+  if (cache.data && Date.now() - cache.at < CACHE_MS) return Promise.resolve(cache.data);
+  if (cache.pending) return cache.pending;
+  cache.pending = consultarApiOficial(apiKey)
+    .then((data) => {
+      cache = { at: Date.now(), data, pending: null };
+      return data;
+    })
+    .catch((err) => {
+      cache.pending = null;
+      throw err;
+    });
+  return cache.pending;
+}
+
 export default async function handler(req, res) {
   const apiKey = process.env.BOMBEROS_EMERGENCIAS_API_KEY;
   if (!apiKey) {
@@ -77,6 +138,12 @@ export default async function handler(req, res) {
 
   const recaptchaToken = req.query?.recaptchaToken;
   const remoteIp = (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket?.remoteAddress;
+
+  // La verificación con Google y la consulta a la API oficial corren a la
+  // vez: así la espera total es la del más lento, no la suma de ambos.
+  // Los datos solo se envían si la verificación sale bien.
+  const datosPromise = obtenerEmergencias(apiKey);
+  datosPromise.catch(() => {}); // evita "unhandled rejection" si se rechaza antes de esperarla
   const verificacion = await verificarRecaptcha(recaptchaToken, remoteIp);
   if (!verificacion.ok) {
     console.warn("reCAPTCHA rechazado:", verificacion.reason, "ip:", remoteIp);
@@ -84,35 +151,11 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { data } = await axios.get(API_URL, {
-      params: { apikey: apiKey },
-      headers: { Accept: "application/json" },
-      timeout: 15000,
-    });
+    const emergencias = await datosPromise;
 
-    const items = data.data || [];
-
-    const emergencias = items.map((item, i) => {
-      // La API trae "latitude"/"longitude" invertidos (latitude trae el valor
-      // de longitud y viceversa) - se corrige aquí antes de exponerlo.
-      const latReal = item.longitude || null;
-      const lonReal = item.latitude || null;
-      const hasCoords = !!(latReal && lonReal);
-
-      return {
-        numero: i + 1,
-        parte: item.part_number || "",
-        fechaHora: formatFecha(item.part_date),
-        tipo: item.type_emergency_full || item.type_emergency || "",
-        direccion: formatDireccion(item),
-        estado: item.status_registry === "C" ? "CERRADO" : "ATENDIENDO",
-        maquinas: (item.vehicles || []).map((v) => v.nickname).filter(Boolean).join(", "),
-        lat: hasCoords ? latReal : null,
-        lon: hasCoords ? lonReal : null,
-      };
-    });
-
-    res.setHeader("Cache-Control", "s-maxage=30, stale-while-revalidate=90");
+    // Cada URL lleva un token de reCAPTCHA distinto, así que la caché de la
+    // CDN nunca acertaría: la caché real es la de memoria de arriba.
+    res.setHeader("Cache-Control", "no-store");
     res.status(200).json({
       success: true,
       total: emergencias.length,

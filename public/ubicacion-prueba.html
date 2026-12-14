@@ -7,6 +7,23 @@
     <meta name="theme-color" content="#5a0912">
     <link rel="icon" type="image/svg+xml" href="assets/icons/logo.svg">
     <link rel="stylesheet" href="/assets/css/base.css">
+    <link rel="preconnect" href="https://www.google.com">
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preload" as="image" href="assets/icons/fondo-emergencia.webp">
+    <script>
+        // reCAPTCHA empieza a cargar apenas se abre la página, en paralelo con
+        // el resto, en vez de esperar a que el script principal lo pida.
+        window.RECAPTCHA_SITE_KEY = '6LdV19gtAAAAAHkfISdmq9v7cHnbJFYvqaBnxqu6';
+        window.recaptchaListo = new Promise((resolve, reject) => {
+            const sc = document.createElement('script');
+            sc.src = 'https://www.google.com/recaptcha/api.js?render=' + window.RECAPTCHA_SITE_KEY;
+            sc.async = true;
+            sc.onload = () => resolve();
+            sc.onerror = () => reject(new Error('No se pudo cargar reCAPTCHA'));
+            document.head.appendChild(sc);
+        });
+        window.recaptchaListo.catch(() => {});
+    </script>
 <style>
         /* ===== TEMA NAVIDAD ELEGANTE: crema, dorado y rojo ===== */
         :root {
@@ -37,34 +54,42 @@
         }
 
         .page-header {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 14px 16px;
-            background: linear-gradient(180deg, #9c0f1c 0%, var(--red-dark) 100%);
-            border-bottom: 2px solid var(--gold);
             position: sticky;
             top: 0;
             z-index: 10;
+            padding: 8px 12px;
+            background: linear-gradient(180deg, #9c0f1c 0%, var(--red-dark) 100%);
+            border-bottom: 2px solid var(--gold);
             box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
         }
 
-        .back-link {
-            width: 34px;
-            height: 34px;
+        .header-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            max-width: 640px;
+            margin: 0 auto;
+        }
+
+        .back-link,
+        .btn-refresh {
+            width: 30px;
+            height: 30px;
             flex-shrink: 0;
             border-radius: 50%;
             background: rgba(255, 255, 255, 0.1);
-            border: 1.5px solid var(--gold-light);
+            border: 1px solid var(--gold-light);
             display: flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
+            padding: 0;
         }
 
-        .back-link svg {
-            width: 16px;
-            height: 16px;
+        .back-link svg,
+        .btn-refresh svg {
+            width: 14px;
+            height: 14px;
             fill: none;
             stroke: var(--gold-light);
             stroke-width: 2.2;
@@ -72,36 +97,49 @@
             stroke-linejoin: round;
         }
 
-        .page-header h1 {
+        .btn-refresh.girando svg {
+            animation: spin 0.9s linear infinite;
+        }
+
+
+        /* Filtro por compañía */
+
+        .filter-select {
             flex: 1;
-            font-size: 1em;
-            font-weight: 700;
-            letter-spacing: 0.3px;
-        }
-
-        .btn-refresh {
-            background: linear-gradient(180deg, var(--cream) 0%, var(--cream-2) 100%);
+            min-width: 0;
+            appearance: none;
+            -webkit-appearance: none;
+            height: 30px;
+            padding: 0 24px 0 10px;
+            border-radius: 16px;
+            border: 1px solid var(--gold);
+            background:
+                url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e0f1c' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center / 12px,
+                linear-gradient(180deg, var(--cream) 0%, var(--cream-2) 100%);
             color: var(--red-deep);
-            border: 1.5px solid var(--gold);
-            border-radius: 20px;
-            padding: 7px 16px;
-            font-size: 0.8em;
-            font-weight: 800;
+            font-family: inherit;
+            font-size: 0.76em;
+            font-weight: 700;
+            text-overflow: ellipsis;
             cursor: pointer;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
         }
 
-        .btn-refresh:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
+        .filter-select[hidden] {
+            display: none;
         }
+
+        .filter-select:focus {
+            outline: 2px solid var(--gold-light);
+            outline-offset: 2px;
+        }
+
 
         .source-note {
             max-width: 640px;
             margin: 0 auto;
-            padding: 12px 16px 0;
-            font-size: 0.72em;
-            color: rgba(255, 255, 255, 0.55);
+            padding: 2px 16px 0;
+            font-size: 0.66em;
+            color: rgba(255, 255, 255, 0.45);
             text-align: center;
         }
 
@@ -142,6 +180,41 @@
             color: #fca5a5;
         }
 
+        .estado-carga {
+            max-width: 640px;
+            margin: 0 auto;
+            padding: 8px 16px 0;
+            font-size: 0.72em;
+            text-align: center;
+            color: var(--gold-light);
+        }
+
+        #estadoCarga:not(:empty)::before {
+            content: ' · ';
+        }
+
+        #estadoCarga.error {
+            color: #fca5a5;
+        }
+
+        .vacio {
+            text-align: center;
+            padding: 36px 20px;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        /* Tarjetas fantasma mientras llega la primera respuesta */
+        .skeleton {
+            height: 250px;
+            margin-bottom: 18px;
+            border-radius: 20px;
+            border: 2px solid rgba(201, 162, 75, 0.35);
+            background: linear-gradient(100deg, rgba(255, 250, 241, 0.06) 30%, rgba(255, 250, 241, 0.16) 50%, rgba(255, 250, 241, 0.06) 70%) 0 0 / 300% 100%;
+            animation: brillo 1.4s ease-in-out infinite;
+        }
+
+        @keyframes brillo { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
         /* ===== TARJETA DE EMERGENCIA ===== */
         .emergencia-card {
             position: relative;
@@ -154,10 +227,20 @@
             color: var(--ink);
             background: linear-gradient(160deg, #ffffff 0%, var(--cream) 45%, var(--cream-2) 100%);
             border: 2px solid var(--gold);
-            box-shadow:
-                inset 0 0 0 4px var(--cream),
-                inset 0 0 0 5px var(--gold-soft),
-                0 12px 30px rgba(0, 0, 0, 0.45);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+        }
+
+        /* Marco dorado interior (elemento real: se captura igual que en pantalla) */
+        .card-frame {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            bottom: 4px;
+            left: 4px;
+            border: 1px solid var(--gold-soft);
+            border-radius: 15px;
+            pointer-events: none;
+            z-index: 0;
         }
 
         /* Curva roja con filo dorado en la esquina inferior derecha */
@@ -175,20 +258,19 @@
             z-index: 0;
         }
 
-        /* Casco navideño sobre la curva */
-        .emergencia-card::after {
-            content: '';
+        /* Casco navideño: <img> real para que la descarga salga nítida */
+        .card-helmet {
             position: absolute;
             right: 4px;
             bottom: 4px;
             width: 140px;
-            height: 141px;
-            background: url('assets/icons/fondo-emergencia.webp') no-repeat center / contain;
+            height: auto;
             z-index: 1;
             pointer-events: none;
+            user-select: none;
         }
 
-        .emergencia-card > * {
+        .emergencia-card > :not(.card-frame):not(.card-helmet) {
             position: relative;
             z-index: 2;
         }
@@ -254,38 +336,84 @@
 
         .status-badge.cerrado svg { fill: #9ca3af; }
 
+        /* Botón Descargar: rojo, con brillo y pulso suave para que se note */
         .btn-download {
+            position: relative;
+            overflow: hidden;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 5px;
             height: 32px;
-            padding: 0 11px;
+            padding: 0 12px;
             border-radius: 20px;
-            background: linear-gradient(180deg, #ffffff 0%, var(--cream-2) 100%);
+            background: linear-gradient(180deg, #d61f2c 0%, var(--red-deep) 100%);
             border: 1.5px solid var(--gold);
-            color: var(--red-deep);
+            color: #ffffff;
             font-family: inherit;
-            font-size: 0.72em;
+            font-size: 0.74em;
             font-weight: 800;
+            letter-spacing: 0.2px;
             cursor: pointer;
             flex-shrink: 0;
             white-space: nowrap;
+            box-shadow: 0 3px 8px rgba(142, 15, 28, 0.35);
+            animation: pulso-descarga 2.8s ease-in-out infinite;
+        }
+
+        /* Destello que cruza el botón */
+        .btn-download::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: -60%;
+            width: 40%;
+            background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+            transform: skewX(-20deg);
+            animation: destello-descarga 2.8s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        @keyframes pulso-descarga {
+            0%, 70%, 100% { box-shadow: 0 3px 8px rgba(142, 15, 28, 0.35), 0 0 0 0 rgba(214, 31, 44, 0.45); }
+            85% { box-shadow: 0 3px 8px rgba(142, 15, 28, 0.35), 0 0 0 6px rgba(214, 31, 44, 0); }
+        }
+
+        @keyframes destello-descarga {
+            0%, 55% { left: -60%; }
+            80%, 100% { left: 130%; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .btn-download,
+            .btn-download::after {
+                animation: none;
+            }
+        }
+
+        .btn-download:active {
+            transform: scale(0.96);
         }
 
         .btn-download svg {
             width: 13px;
             height: 13px;
             fill: none;
-            stroke: var(--red-deep);
+            stroke: #ffffff;
             stroke-width: 2.6;
             stroke-linecap: round;
             stroke-linejoin: round;
         }
 
         .btn-download:disabled {
-            opacity: 0.7;
+            opacity: 0.75;
             cursor: wait;
+            animation: none;
+        }
+
+        .btn-download:disabled::after {
+            animation: none;
         }
 
         .card-title {
@@ -436,9 +564,8 @@
             .status-badge {
                 padding: 5px 9px;
             }
-            .emergencia-card::after {
+            .card-helmet {
                 width: 112px;
-                height: 113px;
             }
 
             .emergencia-card::before {
@@ -468,50 +595,57 @@
 </head>
 <body>
     <header class="page-header">
-        <button class="back-link" onclick="window.history.back()" aria-label="Volver">
-            <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
-        </button>
-        <h1>Ubicación de Emergencias</h1>
-        <button class="btn-refresh" id="btnRefresh">Actualizar</button>
+        <div class="header-row">
+            <button class="back-link" onclick="window.history.back()" aria-label="Volver">
+                <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+            </button>
+            <select class="filter-select" id="filtroCD" aria-label="Filtrar por comandancia departamental">
+                <option value="">Todas las CD</option>
+            </select>
+            <select class="filter-select" id="filtroCompania" aria-label="Filtrar por compañía">
+                <option value="">Todas las Cías</option>
+            </select>
+            <button class="btn-refresh" id="btnRefresh" aria-label="Actualizar" title="Actualizar">
+                <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+            </button>
+        </div>
     </header>
 
+    <p class="estado-carga"><span id="ultimaActualizacion">Últimas 24 horas</span><span id="estadoCarga" aria-live="polite"></span></p>
     <p class="source-note">Información pública de <a href="https://sgonorte.bomberosperu.gob.pe/24horas" target="_blank" rel="noopener">sgonorte.bomberosperu.gob.pe</a>. Para mayor precisión, confirma con la central.</p>
 
     <div class="container" id="container">
-        <div class="loading" id="loadingBox">
-            <div class="spinner"></div>
-            <p>Presiona "Actualizar" para cargar las emergencias</p>
-        </div>
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script>
-        // TODO: reemplazar por la Site Key real de reCAPTCHA v3 cuando esté lista.
-        const RECAPTCHA_SITE_KEY = '6LdV19gtAAAAAHkfISdmq9v7cHnbJFYvqaBnxqu6';
-        let recaptchaLoadPromise = null;
+        const RECAPTCHA_SITE_KEY = window.RECAPTCHA_SITE_KEY;
+        const CACHE_KEY = 'emergencias-cache-v1';
+        const CACHE_MAX_EDAD_MS = 6 * 60 * 60 * 1000; // no mostrar datos de más de 6 h
+        const FUENTE_OFICIAL_FALLBACK = 'https://sgonorte.bomberosperu.gob.pe/24horas';
 
-        function cargarScriptRecaptcha() {
-            if (recaptchaLoadPromise) return recaptchaLoadPromise;
-            recaptchaLoadPromise = new Promise((resolve, reject) => {
-                if (window.grecaptcha) return resolve();
-                const script = document.createElement('script');
-                script.src = `https://www.google.com/recaptcha/api.js?render=${RECAPTCHA_SITE_KEY}`;
-                script.onload = () => resolve();
-                script.onerror = () => reject(new Error('No se pudo cargar reCAPTCHA'));
-                document.head.appendChild(script);
-            });
-            return recaptchaLoadPromise;
-        }
+        let emergencias = [];
+        let datosListos = false;      // hay emergencias (de caché o de la API) para mostrar
+        let companiasIntentadas = false;
+        let cargando = false;
 
         async function obtenerTokenRecaptcha(action) {
-            if (!RECAPTCHA_SITE_KEY || RECAPTCHA_SITE_KEY === 'TU_SITE_KEY_AQUI') return null;
+            if (!RECAPTCHA_SITE_KEY) return null;
             try {
-                await cargarScriptRecaptcha();
-                return await new Promise((resolve, reject) => {
-                    grecaptcha.ready(() => {
-                        grecaptcha.execute(RECAPTCHA_SITE_KEY, { action }).then(resolve).catch(reject);
+                const token = (async () => {
+                    await window.recaptchaListo;
+                    return await new Promise((resolve, reject) => {
+                        grecaptcha.ready(() => {
+                            grecaptcha.execute(RECAPTCHA_SITE_KEY, { action }).then(resolve).catch(reject);
+                        });
                     });
-                });
+                })();
+                // Si Google no responde, no dejar la página colgada.
+                const limite = new Promise((_, reject) =>
+                    setTimeout(() => reject(new Error('reCAPTCHA tardó demasiado')), 8000)
+                );
+                return await Promise.race([token, limite]);
             } catch (err) {
                 console.error('No se pudo obtener el token de reCAPTCHA:', err);
                 return null;
@@ -533,7 +667,7 @@
             chevron: '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
         };
 
-        function cardHTML(e) {
+        function cardHTML(e, indice) {
             const hasCoords = e.lat != null && e.lon != null;
             const statusClass = e.estado === 'CERRADO' ? 'cerrado' : '';
 
@@ -547,7 +681,7 @@
             return `
                 <div class="emergencia-card" data-parte="${escapeHtml(e.parte)}">
                     <div class="card-top">
-                        <div class="card-number">#${e.numero} <span class="line"></span></div>
+                        <div class="card-number">#${indice} <span class="line"></span></div>
                         <div class="card-actions">
                             <span class="status-badge ${statusClass}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>${escapeHtml(e.estado)}</span>
                             <button class="btn-download" aria-label="Descargar como imagen">${ICONS.download}<span>Descargar</span></button>
@@ -566,7 +700,7 @@
                         <span class="info-icon">${ICONS.pin}</span>
                         <div>
                             <div class="info-text">${escapeHtml(e.direccion)}</div>
-                            ${hasCoords ? `<div class="info-coords">(${e.lat.toFixed(4)}, ${e.lon.toFixed(4)})</div>` : ''}
+                            ${hasCoords ? `<div class="info-coords">(${Number(e.lat).toFixed(4)}, ${Number(e.lon).toFixed(4)})</div>` : ''}
                         </div>
                     </div>
 
@@ -582,11 +716,168 @@
                     </div>` : ''}
 
                     ${botonesHTML}
+                    <div class="card-frame"></div>
+                    <img class="card-helmet" src="assets/icons/fondo-emergencia.webp" alt="" aria-hidden="true" decoding="async">
                 </div>
             `;
         }
 
-        const FUENTE_OFICIAL_FALLBACK = 'https://sgonorte.bomberosperu.gob.pe/24horas';
+        // ===== Filtro por comandancia (CD) y compañía =====
+        // La lista oficial de CD, compañías y unidades viene de /api/companias
+        // (página pública de vehículos del SGO). Cada emergencia se ubica por
+        // sus unidades: MED36-2 -> B-36 -> IV CD Lima.
+        let comandancias = [];
+        let unidadIndex = new Map();   // 'MED36-2' -> { cd: '204000', cia: 'B-36' }
+        let ciaACd = new Map();        // 'B-36' -> '204000'
+
+        async function cargarCompanias() {
+            try {
+                const res = await fetch('/api/companias');
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.message || 'Respuesta no válida');
+                comandancias = data.comandancias || [];
+                unidadIndex = new Map();
+                ciaACd = new Map();
+                for (const cd of comandancias) {
+                    for (const c of cd.companias) {
+                        if (!ciaACd.has(c.cia)) ciaACd.set(c.cia, cd.codigo);
+                        for (const u of c.unidades) unidadIndex.set(u, { cd: cd.codigo, cia: c.cia });
+                    }
+                }
+            } catch (err) {
+                // Sin la lista oficial el filtro sigue funcionando por compañía,
+                // deduciéndola del número en el código de la unidad.
+                console.warn('No se pudo cargar la lista de compañías:', err);
+            }
+            companiasIntentadas = true;
+            llenarFiltros();
+            render();
+        }
+
+        // Devuelve las compañías (y su CD) que atendieron una emergencia.
+        function ubicacionesDe(e) {
+            if (e._ub) return e._ub;
+            const vistos = new Map();
+            for (const u of (e.maquinas || '').split(',').map((s) => s.trim()).filter(Boolean)) {
+                let info = unidadIndex.get(u);
+                if (!info) {
+                    const m = /(\d+)/.exec(u);
+                    if (!m) continue;
+                    const cia = 'B-' + parseInt(m[1], 10);
+                    info = { cd: ciaACd.get(cia) || null, cia };
+                }
+                vistos.set(info.cia, info);
+            }
+            const ub = [...vistos.values()];
+            if (unidadIndex.size) e._ub = ub; // solo se guarda con la lista oficial cargada
+            return ub;
+        }
+
+        const selCD = document.getElementById('filtroCD');
+        const selCia = document.getElementById('filtroCompania');
+
+        function coincide(e, cd, cia) {
+            return ubicacionesDe(e).some((x) => (!cd || x.cd === cd) && (!cia || x.cia === cia));
+        }
+
+        const numCia = (cia) => parseInt(cia.slice(2), 10);
+
+        function llenarFiltros() {
+            const cdActual = selCD.value;
+            const ciaActual = selCia.value;
+
+            // Conteo de emergencias por CD y por compañía (una vez por emergencia).
+            const porCD = new Map();
+            const porCia = new Map();
+            for (const e of emergencias) {
+                const ub = ubicacionesDe(e);
+                new Set(ub.map((x) => x.cd).filter(Boolean)).forEach((cd) => porCD.set(cd, (porCD.get(cd) || 0) + 1));
+                new Set(ub.map((x) => x.cia)).forEach((c) => porCia.set(c, (porCia.get(c) || 0) + 1));
+            }
+
+            // Comandancias: solo las que tuvieron emergencias.
+            const cdsConDatos = comandancias.filter((cd) => porCD.get(cd.codigo));
+            // El selector de CD solo se esconde si la lista oficial no se pudo cargar.
+            selCD.hidden = companiasIntentadas && comandancias.length === 0;
+            selCD.innerHTML = `<option value="">Todas las CD</option>` +
+                cdsConDatos.map((cd) => `<option value="${cd.codigo}">${escapeHtml(cd.corto)} (${porCD.get(cd.codigo)})</option>`).join('');
+            selCD.value = cdsConDatos.some((cd) => cd.codigo === cdActual) ? cdActual : '';
+            const cd = selCD.value;
+
+            // Compañías: con una CD elegida se listan todas las suyas (aunque
+            // tengan 0); sin CD, solo las que tuvieron emergencias.
+            let cias;
+            if (cd) {
+                cias = comandancias.find((x) => x.codigo === cd).companias.map((c) => c.cia);
+            } else {
+                cias = [...porCia.keys()];
+            }
+            cias = [...new Set(cias)].sort((a, b) => numCia(a) - numCia(b));
+            selCia.innerHTML = `<option value="">Todas las Cías</option>` +
+                cias.map((c) => `<option value="${c}">${c} (${porCia.get(c) || 0})</option>`).join('');
+            selCia.value = cias.includes(ciaActual) ? ciaActual : '';
+        }
+
+        function render() {
+            if (!datosListos) return; // siguen las tarjetas fantasma hasta que lleguen los datos
+            const container = document.getElementById('container');
+            const cd = selCD.value;
+            const cia = selCia.value;
+            const lista = (cd || cia) ? emergencias.filter((e) => coincide(e, cd, cia)) : emergencias;
+
+            if (lista.length === 0) {
+                const nombre = cia || (selCD.selectedOptions[0]?.text || '').replace(/\s*\(\d+\)$/, '');
+                container.innerHTML = (cd || cia)
+                    ? `<div class="vacio">${escapeHtml(nombre)} no tiene emergencias en las últimas 24 horas.</div>`
+                    : `<div class="vacio">No hay emergencias en este momento.</div>`;
+                return;
+            }
+            container.innerHTML = lista.map((e, i) => cardHTML(e, i + 1)).join('');
+        }
+
+        selCD.addEventListener('change', () => {
+            selCia.value = '';
+            llenarFiltros();
+            render();
+            window.scrollTo({ top: 0 });
+        });
+
+        selCia.addEventListener('change', () => {
+            render();
+            window.scrollTo({ top: 0 });
+        });
+
+        // ===== Carga de datos =====
+        function horaCorta(fecha) {
+            return fecha.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function mostrarEstado(texto, esError = false) {
+            const el = document.getElementById('estadoCarga');
+            el.textContent = texto;
+            el.classList.toggle('error', esError);
+        }
+
+        function marcarActualizado(fecha) {
+            document.getElementById('ultimaActualizacion').textContent = `Actualizado ${horaCorta(fecha)}`;
+        }
+
+        // Muestra al instante lo último que se vio, mientras llegan los datos nuevos.
+        function mostrarDesdeCache() {
+            try {
+                const guardado = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+                if (!guardado || !Array.isArray(guardado.emergencias)) return false;
+                if (Date.now() - guardado.at > CACHE_MAX_EDAD_MS) return false;
+                emergencias = guardado.emergencias;
+                datosListos = true;
+                llenarFiltros();
+                render();
+                marcarActualizado(new Date(guardado.at));
+                return true;
+            } catch {
+                return false;
+            }
+        }
 
         function redirigirAFuenteOficial() {
             const container = document.getElementById('container');
@@ -597,47 +888,69 @@
         }
 
         async function cargarEmergencias() {
-            const container = document.getElementById('container');
+            if (cargando) return;
+            cargando = true;
             const btnRefresh = document.getElementById('btnRefresh');
+            btnRefresh.classList.add('girando');
             btnRefresh.disabled = true;
-            btnRefresh.textContent = 'Cargando...';
-            container.innerHTML = `<div class="loading"><div class="spinner"></div><p>Obteniendo emergencias...</p></div>`;
+            mostrarEstado('Actualizando…');
 
             try {
                 const token = await obtenerTokenRecaptcha('cargar_emergencias');
                 const url = token
                     ? `/api/emergencias-oficial?recaptchaToken=${encodeURIComponent(token)}`
                     : '/api/emergencias-oficial';
-                const res = await fetch(url);
+                const res = await fetch(url, { cache: 'no-store' });
                 const data = await res.json();
-                btnRefresh.disabled = false;
-                btnRefresh.textContent = 'Actualizar';
 
-                // Si la API oficial falla o está saturada (error de servidor,
-                // timeout, respuesta sin éxito), se redirige a la fuente
-                // pública en vez de dejar al usuario sin información.
-                if (!res.ok || !data.success) {
-                    redirigirAFuenteOficial();
-                    return;
-                }
+                if (!res.ok || !data.success) throw new Error(data.message || 'Respuesta no válida');
 
-                if (!data.emergencias || data.emergencias.length === 0) {
-                    container.innerHTML = `<div class="loading">No hay emergencias activas en este momento.</div>`;
-                    return;
-                }
-
-                container.innerHTML = data.emergencias.map(cardHTML).join('');
+                emergencias = data.emergencias || [];
+                datosListos = true;
+                localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), emergencias }));
+                llenarFiltros();
+                render();
+                marcarActualizado(new Date());
+                mostrarEstado('');
             } catch (err) {
+                console.error('Error al cargar emergencias:', err);
+                // Si ya hay datos en pantalla, se quedan y solo se avisa; si no
+                // hay nada que mostrar, se manda a la fuente oficial.
+                if (emergencias.length) {
+                    mostrarEstado('No se pudo actualizar. Se muestran los últimos datos guardados.', true);
+                } else {
+                    redirigirAFuenteOficial();
+                }
+            } finally {
+                cargando = false;
+                btnRefresh.classList.remove('girando');
                 btnRefresh.disabled = false;
-                btnRefresh.textContent = 'Actualizar';
-                redirigirAFuenteOficial();
             }
         }
 
         document.getElementById('btnRefresh').addEventListener('click', cargarEmergencias);
 
-        // Cargar automáticamente al abrir la página.
+        mostrarDesdeCache();
         cargarEmergencias();
+        cargarCompanias();
+
+        // ===== Descargar tarjeta como imagen =====
+        // html2canvas solo se descarga la primera vez que alguien lo necesita,
+        // así no retrasa la carga de las emergencias.
+        let html2canvasListo = null;
+        function cargarHtml2canvas() {
+            if (window.html2canvas) return Promise.resolve();
+            if (!html2canvasListo) {
+                html2canvasListo = new Promise((resolve, reject) => {
+                    const sc = document.createElement('script');
+                    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+                    sc.onload = () => resolve();
+                    sc.onerror = () => { html2canvasListo = null; reject(new Error('No se pudo cargar html2canvas')); };
+                    document.head.appendChild(sc);
+                });
+            }
+            return html2canvasListo;
+        }
 
         document.getElementById('container').addEventListener('click', async (e) => {
             const btn = e.target.closest('.btn-download');
@@ -648,10 +961,11 @@
             label.textContent = 'Generando...';
 
             try {
+                await cargarHtml2canvas();
                 const canvas = await html2canvas(card, {
                     // Fondo del tema para las esquinas redondeadas (JPG no tiene transparencia).
                     backgroundColor: '#2a0509',
-                    scale: 2,
+                    scale: Math.min(3, Math.max(2, window.devicePixelRatio || 1)),
                     useCORS: true,
                     logging: false,
                     // Solo se copia esta tarjeta: saltar las demás, el botón de
@@ -659,6 +973,7 @@
                     ignoreElements: (el) =>
                         (el.classList?.contains('emergencia-card') && el !== card) ||
                         el.classList?.contains('btn-download') ||
+                        el.classList?.contains('skeleton') ||
                         el.tagName === 'IFRAME' ||
                         el.classList?.contains('grecaptcha-badge'),
                 });
