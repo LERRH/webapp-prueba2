@@ -13,7 +13,8 @@
 // Variables de entorno (en Vercel):
 //   BOMBEROS_EMERGENCIAS_API_KEY  clave de la API oficial (ya existe)
 //   TELEGRAM_BOT_TOKEN            token que da @BotFather
-//   TELEGRAM_CHAT_ID              chat personal o grupo donde llegan los avisos
+//   TELEGRAM_CHAT_ID              chat(s) donde llegan los avisos; varios separados
+//                                 por comas (ej. chat personal y grupo: 123,-100456)
 //   VIGIA_CLAVE                   clave secreta para que nadie más lo llame
 //
 // Pruebas:
@@ -78,9 +79,12 @@ function armarMensaje(item, unidadesB11) {
   return { texto, botones };
 }
 
-async function enviarTelegram({ texto, botones }) {
+function chatsDestino() {
+  return (process.env.TELEGRAM_CHAT_ID || "").split(",").map((c) => c.trim()).filter(Boolean);
+}
+
+async function enviarTelegram({ texto, botones }, chatId) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
   const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -94,7 +98,7 @@ async function enviarTelegram({ texto, botones }) {
     signal: AbortSignal.timeout(10000),
   });
   const data = await res.json().catch(() => ({}));
-  if (!data.ok) throw new Error(`Telegram: ${data.description || res.status}`);
+  if (!data.ok) throw new Error(`Telegram (chat ${chatId}): ${data.description || res.status}`);
 }
 
 export default async function handler(req, res) {
@@ -105,7 +109,7 @@ export default async function handler(req, res) {
   }
   const apiKey = process.env.BOMBEROS_EMERGENCIAS_API_KEY;
   const enviar = !seco;
-  if (!apiKey || (enviar && (!process.env.TELEGRAM_BOT_TOKEN || !process.env.TELEGRAM_CHAT_ID))) {
+  if (!apiKey || (enviar && (!process.env.TELEGRAM_BOT_TOKEN || !chatsDestino().length))) {
     return res.status(500).json({ ok: false, error: "Faltan variables de entorno" });
   }
 
@@ -146,14 +150,19 @@ export default async function handler(req, res) {
     if (nuevas.length) avisos.push(armarMensaje(item, nuevas));
   }
 
+  // Cada aviso va a todos los chats; si uno falla, los demás igual lo reciben.
   const errores = [];
+  let enviados = 0;
   if (enviar) {
     for (const aviso of avisos) {
-      try {
-        await enviarTelegram(aviso);
-      } catch (err) {
-        console.error("Vigía B-11:", err.message);
-        errores.push(err.message);
+      for (const chatId of chatsDestino()) {
+        try {
+          await enviarTelegram(aviso, chatId);
+          enviados++;
+        } catch (err) {
+          console.error("Vigía B-11:", err.message);
+          errores.push(err.message);
+        }
       }
     }
   }
@@ -163,7 +172,7 @@ export default async function handler(req, res) {
     ok: errores.length === 0,
     revisado: { desde: new Date(inicio).toISOString(), hasta: new Date(fin).toISOString() },
     avisos: avisos.length,
-    enviados: enviar ? avisos.length - errores.length : 0,
+    enviados,
     ...(seco ? { mensajes: avisos } : {}),
     ...(errores.length ? { errores } : {}),
   });
